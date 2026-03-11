@@ -3,7 +3,11 @@ import { Queue } from 'https://da.live/nx/public/utils/tree.js';
 
 const AEM_ORIGIN = 'https://admin.hlx.page';
 const DA_ORIGIN = 'https://admin.da.live';
-const LANG_CONF = '/.da/translate-v2.json';
+const LANG_CONF = '/.da/translate.json';
+
+function joinPath(...segments) {
+  return segments.join('/').replace(/\/{2,}/g, '/');
+}
 
 export const [setContext, getContext] = (() => {
   let ctx;
@@ -23,15 +27,21 @@ export const [setContext, getContext] = (() => {
   ];
 })();
 
-export async function fetchDAPage(org, site, path) {
-  const { token } = getContext();
-  const opts = { headers: { Authorization: `Bearer ${token}` } };
+export async function fetchDAPage(org, path) {
+  const { token, site } = getContext();
+  const opts = { method: 'HEAD', headers: { Authorization: `Bearer ${token}` } };
   const resp = await fetch(`${DA_ORIGIN}/source/${org}/${site}${path}.html`, opts);
-  return resp.status === 200;
+  if (resp.status !== 200) return { exists: false };
+
+  const headerVal = resp.headers.get('last-modified');
+  return {
+    exists: true,
+    lastModified: headerVal ? new Date(headerVal).getTime() : null,
+  };
 }
 
-async function fetchAEMStatus(org, site, aemPath) {
-  const { token } = getContext();
+async function fetchAEMStatus(org, aemPath) {
+  const { token, site } = getContext();
   const opts = { headers: { Authorization: `Bearer ${token}` } };
   const statusUrl = `${AEM_ORIGIN}/status/${org}/${site}/main${aemPath}`;
   try {
@@ -44,7 +54,7 @@ async function fetchAEMStatus(org, site, aemPath) {
   }
 }
 
-export async function getLangsAndLocales(path) {
+export async function getLangs(path) {
   const { org, site, token } = getContext();
   const opts = { headers: { Authorization: `Bearer ${token}` } };
 
@@ -55,79 +65,82 @@ export async function getLangsAndLocales(path) {
   if (!resp.ok) return { message: { text: 'There was an error fetching languages.', type: 'error' } };
   const sheet = await resp.json();
   const { data: langData } = sheet.languages;
-  const { data: localeData } = sheet.locales;
-
-  const pagePath = path.split('/').slice(2).join('/');
-
+  const { data: configData } = sheet.config;
+  const firstSegment = path.split('/')[1];
+  const matchedLang = langData.find((row) => row.code === firstSegment);
+  const pagePath = matchedLang ? path.slice(firstSegment.length + 1) : path;
   const langs = langData.map((row) => ({
     name: row.name,
+    code: row.code,
     location: row.location,
-    site: row.site ? row.site.replace(/^\//, '') : site,
-    pagePath: `${row.location}/${pagePath}`,
+    pagePath: joinPath(row.location, pagePath),
+    locales: row.locales.split(",").map(locale => locale.trim()),
     status: false,
   }));
 
-  const locales = localeData.map((row) => {
-    const localeLangs = langs.map((lang) => {
-      const localeLang = {
-        name: lang.name,
-        site: row.site ? row.site.replace(/^\//, '') : site,
-        globalLocation: lang.location,
-        location: row.location ? `${lang.location}-${row.location.replace('/', '')}` : lang.location,
-        status: false,
-      };
-      localeLang.pagePath = `${localeLang.location}/${pagePath}`;
-      return localeLang;
-    });
+  const sourceLang = configData.find(item => item.key === "source.language")?.value ?? langs[0].name;
 
-    return {
-      ...row,
-      langs: localeLangs,
-    };
-  });
-
-  return { langs, locales };
+  return { langs, config: { sourceLang, pagePath, site } };
 }
 
-export async function populatePageData(langs, locales) {
-  const { org } = getContext();
+export async function populatePageData(langs, config) {
+  const { org, site } = getContext();
+  const fullPath = (pagePath) => `/${org}/${site}${pagePath}`;
 
   const updatedLangs = await Promise.all(langs.map(async (lang) => {
-    const exists = await fetchDAPage(org, lang.site, lang.pagePath);
+    const { exists, lastModified } = await fetchDAPage(org, lang.pagePath);
     const aemStatus = exists
-      ? await fetchAEMStatus(org, lang.site, lang.pagePath)
+      ? await fetchAEMStatus(org, lang.pagePath)
       : null;
+
+    const localeLangs = await Promise.all(lang.locales.map(async (localeLang) => {
+      const localePath = joinPath(localeLang, config.pagePath);
+      const { exists, lastModified } = await fetchDAPage(org, localePath);
+      const localeAemStatus = exists
+        ? await fetchAEMStatus(org, localePath)
+        : null;
+
+      return {
+        name: localeLang,
+        path: localePath,
+        newFullPath: fullPath(localePath),
+        status: true,
+        exists,
+        lastModified,
+        aemStatus: localeAemStatus,
+      };
+    }));
+
+    lang.locales = localeLangs;
 
     return {
       ...lang,
+      newFullPath: fullPath(lang.pagePath),
       status: true,
       exists,
+      lastModified,
       aemStatus,
     };
   }));
 
-  const updatedLocales = await Promise.all(locales.map(async (row) => {
-    const localeLangs = await Promise.all(row.langs.map(async (localeLang) => {
-      const exists = await fetchDAPage(org, localeLang.site, localeLang.pagePath);
-      const aemStatus = exists
-        ? await fetchAEMStatus(org, localeLang.site, localeLang.pagePath)
-        : null;
+  // Find the source language and mark isSynced on all others
+  const sourceLang = updatedLangs.find((l) => l.name === config.sourceLang)
+    || updatedLangs[0];
+  const sourceTime = sourceLang?.lastModified;
+  sourceLang.isSource = true;
 
-      return {
-        ...localeLang,
-        status: true,
-        exists,
-        aemStatus,
-      };
-    }));
+  for (const lang of updatedLangs) {
+    if (lang !== sourceLang && lang.exists && sourceTime) {
+      lang.isSynced = lang.lastModified >= sourceTime;
+    }
+    for (const locale of lang.locales) {
+      if (locale.exists && sourceTime) {
+        locale.isSynced = locale.lastModified >= sourceTime;
+      }
+    }
+  }
 
-    return {
-      ...row,
-      langs: localeLangs,
-    };
-  }));
-
-  return { langs: updatedLangs, locales: updatedLocales };
+  return { langs: updatedLangs, config: { ...config, sourceLang } };
 }
 
 export async function copyPage(sourcePath, destPath) {
@@ -139,7 +152,6 @@ export async function copyPage(sourcePath, destPath) {
 }
 
 export async function publishPages(pages) {
-  console.log('Publishing pages', pages);
   const { token } = getContext();
   const opts = { method: 'POST', headers: { Authorization: `Bearer ${token}` } };
 

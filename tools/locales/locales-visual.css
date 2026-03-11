@@ -1,0 +1,303 @@
+/* ── Tree view (org-chart on zoomable canvas) ── */
+
+/* Legend */
+.tree-legend {
+  display: flex;
+  gap: 16px;
+  padding: 6px 8px 0;
+  font-size: 12px;
+  color: #666;
+  flex-wrap: wrap;
+}
+
+.tree-legend-item {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.status-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.status-dot.synced { background: #12805c; }
+.status-dot.out-of-sync { background: #e8850c; }
+.status-dot.source { background: #1473e6; }
+
+/* ── Zoomable canvas ── */
+.tree-canvas {
+  position: relative;
+  overflow: hidden;
+  cursor: grab;
+  background: #f5f5f5;
+  border-radius: 12px;
+  margin: 8px;
+  height: 420px;
+  user-select: none;
+  touch-action: none;
+}
+
+.tree-canvas:active {
+  cursor: grabbing;
+}
+
+.tree-canvas-inner {
+  transform-origin: 0 0;
+  will-change: transform;
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.tree {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: fit-content;
+  padding: 32px 24px;
+}
+
+/* ── Zoom controls ── */
+.zoom-controls {
+  position: absolute;
+  bottom: 10px;
+  right: 10px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  background: #fff;
+  border-radius: 8px;
+  padding: 4px 6px;
+  box-shadow: 0 1px 8px rgba(0, 0, 0, 0.12);
+  z-index: 10;
+  cursor: default;
+}
+
+.zoom-controls button {
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  cursor: pointer;
+  font-size: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #333;
+  min-width: auto;
+  padding: 0;
+}
+
+.zoom-controls button:hover {
+  background: #f0f0f0;
+}
+
+.zoom-controls .zoom-fit {
+  font-size: 11px;
+  width: auto;
+  padding: 0 8px;
+  margin-left: 2px;
+  border-left: 1px solid #e0e0e0;
+}
+
+.zoom-level {
+  font-size: 11px;
+  color: #666;
+  min-width: 36px;
+  text-align: center;
+}
+
+/* ── Root (source) node ── */
+.tree-root {
+  position: relative;
+  padding-bottom: 28px;
+}
+
+/* Vertical line from source down */
+.tree-root::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  height: 28px;
+  border-left: 2px solid #d0d0d0;
+}
+
+/* ── Level (row of children) ── */
+.tree-level {
+  display: flex;
+  justify-content: center;
+}
+
+/* ── Each child node ── */
+.tree-child {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 28px 14px 0;
+  position: relative;
+}
+
+/* Left half: horizontal bar + vertical drop (border-right) */
+.tree-child::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 50%;
+  height: 28px;
+  border-top: 2px solid #d0d0d0;
+  border-right: 2px solid #d0d0d0;
+}
+
+/* Right half: horizontal bar continuation */
+.tree-child::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 50%;
+  right: 0;
+  height: 0;
+  border-top: 2px solid #d0d0d0;
+}
+
+/* First child: no left horizontal segment */
+.tree-child:first-child::before {
+  border-top: none;
+  left: 50%;
+}
+
+/* Last child: no right horizontal segment */
+.tree-child:last-child::after {
+  display: none;
+}
+
+/* Only child: just vertical, no horizontal bar */
+.tree-child:only-child::before {
+  border-top: none;
+  left: 50%;
+}
+
+.tree-child:only-child::after {
+  display: none;
+}
+
+/* Out-of-sync child: dashed orange vertical drop */
+.tree-child.warn::before {
+  border-right-style: dashed;
+  border-right-color: #e8850c;
+}
+
+/* ── Locale group head (intermediate node with children) ── */
+.tree-group-head {
+  position: relative;
+  padding-bottom: 28px;
+}
+
+.tree-group-head::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  height: 28px;
+  border-left: 2px solid #d0d0d0;
+}
+
+/* ── Cards ── */
+.tree-card {
+  padding: 12px 20px;
+  border: 2px solid #e0e0e0;
+  border-radius: 10px;
+  background: #fff;
+  min-width: 140px;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 0.15s, box-shadow 0.15s;
+  white-space: nowrap;
+}
+
+.tree-card:hover {
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+}
+
+.tree-card.selected {
+  border-color: #1473e6;
+  box-shadow: 0 0 0 1px #1473e6;
+}
+
+.tree-card.source {
+  border-color: #1473e6;
+}
+
+.tree-card.out-of-sync {
+  border-color: #e8850c;
+}
+
+.tree-card.group {
+  background: #f0f0f0;
+  border-style: dashed;
+  cursor: default;
+  padding: 8px 18px;
+  min-width: auto;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  color: #666;
+  letter-spacing: 0.03em;
+}
+
+.tree-card-title {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.tree-card-meta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  font-size: 12px;
+  color: #888;
+  margin-top: 2px;
+}
+
+/* Actions shown when card is selected */
+.tree-card-actions {
+  display: flex;
+  gap: 6px;
+  justify-content: center;
+  margin-top: 8px;
+}
+
+.tree-btn {
+  border: none;
+  border-radius: 5px;
+  padding: 4px 14px;
+  font-size: 12px;
+  color: #fff;
+  cursor: pointer;
+  font-family: inherit;
+  min-width: auto;
+}
+
+.tree-btn.edit { background: #1473e6; }
+.tree-btn.pub { background: #12805c; }
+
+.tree-btn:hover {
+  opacity: 0.9;
+}
+
+/* Empty state */
+.tree-empty {
+  text-align: center;
+  color: #999;
+  font-size: 13px;
+  padding: 32px 8px;
+}

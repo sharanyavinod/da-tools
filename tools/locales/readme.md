@@ -2,100 +2,75 @@
 
 ## Overview
 
-The Locales DA Plugin helps you manage multilingual content across your DA sites. This tool provides a centralized interface to view, create, edit, and publish content in different languages and locales, making it easy to maintain consistent multilingual experiences for your users.
+The Locales plugin provides an interface for managing multilingual content across DA sites. It displays all configured languages and locales for a given page, shows their sync status relative to the source language, and provides quick actions to create, edit, and publish translations.
 
 ## Features
 
-- **Language Management**: View all configured languages and locales for your site
-- **Content Status Tracking**: See which pages exist, are published, or need to be created in each language
-- **Quick Actions**: Create, edit, and publish content directly from the plugin interface
-- **Bulk Operations**: Publish multiple language versions at once
-
-## How It Works
-
-The plugin reads your site's language configuration from `/.da/translate-v2.json` and displays:
-
-1. **Global Languages**: Languages configured at the site level
-2. **Locales**: Regional variations of languages (e.g., English-US, English-UK, French-Canada)
-
-For each language/locale, you can see:
-- Whether the page exists in that language
-- Current publication status in AEM
-- Quick action buttons to create, edit, or publish content
-
-It works with either a single site containing regions and language pages in subfolders, or multiple DA sites. For a multi-site setup, individual sites are created for each region, with one 'global' site acting as a blueprint.
-
-## Usage
-
-### Accessing the Plugin
-
-1. Navigate to any page in your DA site
-2. The plugin automatically loads and displays available languages and locales
-3. You'll see two main sections:
-   - **Global languages**: Site-wide language configurations
-   - **Locales**: Regional language variations
-
-### Working with Content
-
-**Creating New Language Versions:**
-- Click the "Create" button next to any language that doesn't have a page yet
-- The plugin will copy the current page structure to the new language path
-- You'll be redirected to the DA editor to customize the content
-
-**Editing Existing Content:**
-- Click the "Edit" button next to any existing language version
-- You'll be taken directly to the DA editor for that language
-
-**Publishing Content:**
-- Click "Publish" to publish individual language versions
-- Use "Publish all" to publish all languages in a locale group at once
-- The plugin shows publication status with color-coded indicators
-
-### Understanding Publish Status Indicators
-
-- **Red icon**: Content is published to EDS and live
-- **Grey icon**: Content exists in DA but isn't published
-
-Hovering over the icon displays the most recently published timestamp.
+- **Table View** — A compact list of languages and locales with inline action buttons (Create / Edit / Publish).
+- **Visual (Tree) View** — A pannable, zoomable tree that shows the source page at the root with language and locale nodes branching out. Click a card to reveal Edit and Publish actions.
+- **Sync Status** — Each page is compared against the source language's `last-modified` timestamp:
+  - **In sync** (green) — locale was modified after the source.
+  - **Out of sync** (orange) — source is newer than the locale.
+  - **Missing** — no page exists yet for that language/locale.
+- **AEM Publish Status** — An AEM icon indicates whether the page is live (red) or unpublished (grey). Hover for the last-published timestamp.
 
 ## Configuration
 
-The plugin can be enabled via the [DA library configuration sheet](https://docs.da.live/administrators/guides/setup-library#config-sheet). The plugin automatically reads your language configuration from `/.da/translate-v2.json`. It can be configured with an optional `global` parameter to load a central configuration sheet, such as one from the 'global' site. Like `?global=/alshaya-axp/bbw-prod-global-da`.
+The plugin reads language configuration from `/.da/translate.json` on the site (or from a shared global site). This JSON sheet must contain a `languages` tab and a `config` tab.
 
-This file should contain two tabs `languages` and `locales`:
+The `config` tab should include a `source.language` key whose value matches one of the language names in the `languages` tab. This determines which language is treated as the source of truth for sync comparisons.
 
-![Example Config 1](./docs/translate-sheet-1.png)
+An optional `?global=/<org>/<site>` query parameter can be appended to load configuration from a central/global site instead of the current one (useful for multi-site setups where a single "global" site holds the translation config).
 
-![Example Config 1](./docs/translate-sheet-2.png)
+## Local Development & Testing
 
-For details on the translation config see: https://docs.da.live/administrators/guides/setup-translation
+### Prerequisites
+
+- [AEM CLI](https://github.com/adobe/helix-cli) installed globally: `npm install -g @adobe/aem-cli`
+- Access to a DA site that has a `/.da/translate.json` configuration
+
+### Steps
+
+1. **Start the local dev server** from the `da-tools` project root:
+
+   ```sh
+   aem up
+   ```
+
+   This serves the project at `https://localhost:3000`.
+
+2. **Configure the DA library sheet** on your test site. In your site's `.da/library` sheet, add a row to the `data` tab pointing to your local dev server:
+
+   | title   | path                                                    | format | icon | experience      | ref   |
+   |---------|---------------------------------------------------------|--------|------|-----------------|-------|
+   | Locales | https://localhost:3000/tools/locales/locales.html        |        |      | fullsize-dialog | local |
+
+   Setting `ref` to `local` tells DA to load the plugin from localhost.
+
+3. **Open any page** on your DA site in the DA editor (`da.live/edit#/<org>/<site>/<path>`).
+
+4. **Open the Library panel** and select the **Locales** plugin. The tool will load inside a full-size dialog, fetch the translation config, and display the language list.
+
+### Switching Views
+
+Use the **Table / Visual** toggle at the top of the plugin to switch between the two views. Both views share the same data; only the presentation differs.
+
+## File Structure
+
+```
+tools/locales/
+├── locales.html          # Entry HTML loaded by DA as a plugin
+├── locales.js            # Main NxLocales web component (table view, orchestration)
+├── locales.css           # Styles for the table view and shared layout
+├── locales-visual.js     # NxLocalesVisual web component (tree/visual view)
+├── locales-visual.css    # Styles for the tree/visual view
+├── index.js              # Data layer: API calls, config parsing, page status
+└── readme.md
+```
 
 ## Troubleshooting
 
-**Plugin not loading:**
-- Ensure you're on a valid DA site with proper authentication
-- Check that `/.da/translate-v2.json` exists and is properly formatted
-
-**Languages not appearing:**
-- Verify your language configuration file is accessible
-- Check that the file contains valid JSON structure
-
-**Publishing issues:**
-- Ensure you have proper AEM publishing permissions
-- Check that the target AEM instance is accessible
-
-
-## Support
-
-For technical support or questions about the Locales DA Plugin:
-
-- Check the plugin's console output for error messages
-- Ensure your DA project is properly configured in the library sheet
-- Verify your language configuration file format
-- Ensure all required permissions are in place
-
-
-
-
-
-
+- **Plugin not loading** — Make sure `aem up` is running and the library sheet `path` points to `https://localhost:3000/tools/locales/locales.html` with `ref` set to `local`.
+- **"There was an error fetching languages"** — The `/.da/translate.json` file is missing or unreachable. Verify it exists on the site (or on the global site if using the `?global=` parameter).
+- **Languages appear but no status/buttons** — Page data is still loading. Wait for the async status checks to complete; a brief loading state is expected.
+- **Edit/Publish buttons do nothing in Visual view** — Ensure the `@locale-edit` and `@locale-publish` event listeners are wired up in `renderVisualView()` inside `locales.js`.
