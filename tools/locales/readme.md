@@ -51,6 +51,20 @@ An optional `?global=/<org>/<site>` query parameter can be appended to load conf
 
 4. **Open the Library panel** and select the **Locales** plugin. The tool will load inside a full-size dialog, fetch the translation config, and display the language list.
 
+## Preview / Testing via GitHub Pages
+
+A hosted version of the plugin is deployed automatically to GitHub Pages on every push to `feat/locales`.
+
+**Live URL:** https://sharanyavinod.github.io/da-tools/tools/locales/locales.html
+
+To use it, add the following row to the `data` tab of your site's `.da/library` sheet:
+
+| title   | path                                                                    | format | icon | experience      | ref |
+|---------|-------------------------------------------------------------------------|--------|------|-----------------|-----|
+| Locales | https://sharanyavinod.github.io/da-tools/tools/locales/locales.html     |        |      | fullsize-dialog |     |
+
+No `ref` value is needed — DA will load the plugin directly from the hosted URL. This is useful for sharing and testing without requiring a local dev server.
+
 ### Switching Views
 
 Use the **Table / Visual** toggle at the top of the plugin to switch between the two views. Both views share the same data; only the presentation differs.
