@@ -67,8 +67,6 @@ function buildTreeData(langs, config) {
 //     };
 //   }
 
-
-
 //   // async handlePublishAll(items) {
 //   //   this._message = { text: 'Publishing ...' };
 //   //   const publishLangs = items[0].langs
@@ -83,8 +81,6 @@ function buildTreeData(langs, config) {
 //   //   }
 //   //   setTimeout(() => { this._message = undefined; }, 2500);
 //   // }
-
-
 
 //   // renderLocaleLangs(name, langs) {
 //   //   return html` <p>${name}</p>
@@ -118,7 +114,6 @@ function buildTreeData(langs, config) {
 //     })}
 //     </ul>`;
 //   }
-
 
 //   //   <button @click=${() => this.handlePublishAll(items)}>
 //   //   Publish all
@@ -218,7 +213,7 @@ class NxLocales extends LitElement {
   }
 
   renderActionButtons(page) {
-    if (!page.status) return;
+    if (!page.status) return '';
 
     const { newFullPath } = page;
 
@@ -231,7 +226,7 @@ class NxLocales extends LitElement {
         `;
   }
 
-  renderAEMStatus(page) {
+  static renderAEMStatus(page) {
     if (!page.status || !page.exists || !page.aemStatus?.live) return '';
     const aemStatus = page.aemStatus.live;
 
@@ -249,7 +244,7 @@ class NxLocales extends LitElement {
     return html` <p class="${isCurrent ? 'current' : ''}">${name}</p>
         <div class="info-group">
           ${this.renderActionButtons(lang)}
-          ${this.renderAEMStatus(lang)}
+          ${NxLocales.renderAEMStatus(lang)}
         </div>
  `;
   }
@@ -259,11 +254,11 @@ class NxLocales extends LitElement {
 
     return html`
       <ul class="locale-list">
-        ${locales.map((locale) => locale.name ? html`
+        ${locales.map((locale) => (locale.name ? html`
           <li>
             <div class="locale-row">${this.renderGroup(locale.name, locale)}</div>
           </li>
-        ` : '')}
+        ` : ''))}
       </ul>`;
   }
 
@@ -278,11 +273,16 @@ class NxLocales extends LitElement {
     `;
   }
 
+  static langClass(item) {
+    if (item.isSource) return 'source';
+    return item.isSynced ? 'synced' : 'outdated';
+  }
+
   renderTableView() {
     return html`
       <ul class="lang-list">
         ${this._langs.map((item) => html`
-          <li class="${item.isSource ? 'source' : item.isSynced ? 'synced' : 'outdated'}">
+          <li class="${NxLocales.langClass(item)}">
             ${this.renderLanguage(item)}           
           </li>
         `)}
@@ -312,7 +312,7 @@ class NxLocales extends LitElement {
     `;
   }
 
-  renderLegend() {
+  static renderLegend() {
     return html`
       <div class="tree-legend">
         <span class="tree-legend-item"><span class="status-dot synced"></span> In sync</span>
@@ -328,7 +328,7 @@ class NxLocales extends LitElement {
     return html`
         <div class="locale-container">
       ${this.renderToggle()}
-      ${this.renderLegend()}
+      ${NxLocales.renderLegend()}
       ${this._view === 'table' ? this.renderTableView() : this.renderVisualView()}
       </div >`;
   }
@@ -343,7 +343,7 @@ customElements.define('nx-locales', NxLocales);
   const nxLocales = document.createElement('nx-locales');
   nxLocales.org = context.org;
   nxLocales.site = context.repo;
-  nxLocales.path = context.path.split('?')[0];
+  [nxLocales.path] = context.path.split('?');
   nxLocales.actions = actions;
 
   document.body.append(nxLocales);

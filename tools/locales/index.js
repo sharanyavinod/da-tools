@@ -74,11 +74,11 @@ export async function getLangs(path) {
     code: row.code,
     location: row.location,
     pagePath: joinPath(row.location, pagePath),
-    locales: row.locales.split(",").map(locale => locale.trim()),
+    locales: row.locales.split(',').map((locale) => locale.trim()),
     status: false,
   }));
 
-  const sourceLang = configData.find(item => item.key === "source.language")?.value ?? langs[0].name;
+  const sourceLang = configData.find((item) => item.key === 'source.language')?.value ?? langs[0].name;
 
   return { langs, config: { sourceLang, pagePath, site } };
 }
@@ -95,8 +95,8 @@ export async function populatePageData(langs, config) {
 
     const localeLangs = await Promise.all(lang.locales.map(async (localeLang) => {
       const localePath = joinPath(localeLang, config.pagePath);
-      const { exists, lastModified } = await fetchDAPage(org, localePath);
-      const localeAemStatus = exists
+      const localeDA = await fetchDAPage(org, localePath);
+      const localeAemStatus = localeDA.exists
         ? await fetchAEMStatus(org, localePath)
         : null;
 
@@ -105,8 +105,8 @@ export async function populatePageData(langs, config) {
         path: localePath,
         newFullPath: fullPath(localePath),
         status: true,
-        exists,
-        lastModified,
+        exists: localeDA.exists,
+        lastModified: localeDA.lastModified,
         aemStatus: localeAemStatus,
       };
     }));
@@ -129,16 +129,16 @@ export async function populatePageData(langs, config) {
   const sourceTime = sourceLang?.lastModified;
   sourceLang.isSource = true;
 
-  for (const lang of updatedLangs) {
+  updatedLangs.forEach((lang) => {
     if (lang !== sourceLang && lang.exists && sourceTime) {
       lang.isSynced = lang.lastModified >= sourceTime;
     }
-    for (const locale of lang.locales) {
+    lang.locales.forEach((locale) => {
       if (locale.exists && sourceTime) {
         locale.isSynced = locale.lastModified >= sourceTime;
       }
-    }
-  }
+    });
+  });
 
   return { langs: updatedLangs, config: { ...config, sourceLang } };
 }

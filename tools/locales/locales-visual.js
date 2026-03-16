@@ -127,7 +127,7 @@ class NxLocalesVisual extends LitElement {
     this._applyTransform();
   }
 
-  getStatusInfo(page) {
+  static getStatusInfo(page) {
     if (!page.exists) return { cls: 'missing', label: 'Missing' };
     if (page.isSynced === false) return { cls: 'out-of-sync', label: 'Out of sync' };
     if (page.isSynced) return { cls: 'synced', label: 'In sync' };
@@ -145,7 +145,7 @@ class NxLocalesVisual extends LitElement {
       `;
     }
 
-    const status = this.getStatusInfo(page);
+    const status = NxLocalesVisual.getStatusInfo(page);
     const isSelected = this._selectedNode === page.newFullPath;
     const modDate = page.lastModified
       ? new Date(page.lastModified).toLocaleDateString('en-US', {
@@ -205,8 +205,8 @@ class NxLocalesVisual extends LitElement {
 
             <div class="tree-level">
               ${data.nodes.map((item) => {
-      if (item.children) {
-        return html`
+    if (item.children) {
+      return html`
                     <div class="tree-child">
                       <div class="tree-group-head">
                         ${this.renderTreeCard(item)}
@@ -220,13 +220,13 @@ class NxLocalesVisual extends LitElement {
                       </div>
                     </div>
                   `;
-      }
-      return html`
+    }
+    return html`
                   <div class="tree-child ${item.page?.isSynced === false ? 'warn' : ''}">
                     ${this.renderTreeCard(item)}
                   </div>
                 `;
-    })}
+  })}
             </div>
           </div>
         </div>
